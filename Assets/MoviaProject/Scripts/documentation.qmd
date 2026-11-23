@@ -1,0 +1,1876 @@
+---
+title: "Robot Control through Participant Position and Posture Detection for Human Robotic Interaction"
+author: ["Matthew Ghanie", "Ethan Durnell", "Caleb Buzas", "Eric Pinos", "Zaynah Bhura"]
+date: "2025-04-03"
+format:
+  pdf:
+    toc: false
+    mainfont: "Palatino"
+    monofont: "Menlo"
+    linestretch: 1.2
+    colorlinks: true
+    linkcolor: blue
+    number-sections: false
+    geometry: margin=1in
+    fontsize: 11pt  
+
+
+---
+
+
+
+::: {=latex}
+\tableofcontents
+\newpage
+:::
+
+:::  {=latex}
+\addcontentsline{toc}{section}{Skeleton Tracker}
+\vspace*{0.5cm}
+\centerline{\Huge \textbf{Skeleton Tracker}}
+:::
+
+::: {=latex}
+\addcontentsline{toc}{subsection}{Abstract}
+\vspace*{1cm}
+\centerline{\Large \textbf{Abstract}}
+:::
+---
+
+The `SkeletonTracker` module utilizes the open source (MIT license) MediaPipeUnityPlugin
+created by homuler (https://github.com/homuler/MediaPipeUnityPlugin). Its main function
+is to manage the MediaPipe pose landmark detection process within Unity. Based on the
+configuration set by `SkeletonTrackerConfig`, the PoseLandmarker API enables frame by
+frame asynchronous pose detection. At each frame, the participant’s estimated position is
+recorded and passed to the method `OnPoseLandmarkDetectionOutput`, responsible for
+forwarding the received landmark data to the `DataBridge` class and drawing the visible
+participant skeleton on the application’s `PoseLandmarkerResultAnnotationController`, via
+`resultCallback`. The backend functionality for leveraging the plugin is entirely managed in
+`SkeletonTrackerMain.cs`.
+
+This module is also responsible for managing the general UI for the `MovementController`,
+offering a means of displaying various configuration options for the MediaPipe model along
+with image/ video settings. Both `SkeletonTrackerConfig.cs` and `SkeletonTrackerControl.cs`
+are responsible for the basic initialization of the UI while frame by frame updates are made
+in `SkeletonTrackerMain.cs`.
+
+::: {=latex}
+\newpage
+:::
+
+::: {=latex}
+\addcontentsline{toc}{subsection}{SkeletonTrackerConfig.cs}
+\vspace*{1cm}
+\centerline{\Large \textbf{SkeletonTrackerConfig.cs}}
+:::
+---
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Properties}
+\vspace*{1cm}
+\centerline{\large \textbf{Properties}}
+:::
+
+#### `SkeletonTrackerModelType` {#STCFGskeletontrackermodeltype}
+Type: `enum`
+
+Description: Sets which pose estimation model to use.
+
+**Possible values:**
+
+- `Lite`
+- `Full`
+- `Heavy`
+
+
+
+#### `DrawSkeletonInput` {#STCFGdrawskeletoninput}
+Type: `enum`
+
+Description: Determines whether the skeleton should be drawn on screen.
+
+**Possible values:**
+
+- `Enabled`
+- `Disabled`
+
+#### `model` {#STCFGmodel}
+Type: `SkeletonTrackerModelType`
+
+Description: Sets the model.
+
+
+
+#### `runningMode` {#STCFGrunningmode}
+Type: `Tasks.Vision.Core.RunningMode`
+
+Description: Defines the mode in which the pose landmarker runs.
+
+**Possible values:**
+
+- `LIVE_STREAM`
+- `IMAGE`
+- `VIDEO`
+
+
+
+#### `drawSkeleton` {#STCFGdrawskeleton}
+Type: `DrawSkeletonInput`
+
+Description: Sets the Mediapipe "Draw Skeleton" mode.
+
+
+
+#### `isImageSourceVisible` {#STCFGisimagesourcevisible}
+Type: `bool`
+
+Description: Controls the visibility of the original image source.
+
+
+
+#### `displayMannequin` {#STCFGdisplaymannequin}
+Type: `bool`
+
+Description: Determines whether to display a mannequin representation of the detected skeleton.
+
+
+
+#### `numPoses` {#STCFGnumposes}
+Type: `int`
+
+Description: Specifies the maximum number of poses (positions) to detect.
+
+
+
+#### `minPoseDetectionConfidence` {#STCFGminposedetectionconfidence}
+Type: `float`
+
+Description: Sets the minimum confidence required for pose detection to be considered valid. *Note that confidence level is determined by Mediapipe and not by this program*.
+
+
+
+#### `minPosePresenceConfidence` {#STCFGminposepresenceconfidence}
+Type: `float`
+
+Description: Minimum confidence required for tracking a detected pose across frames. *Note that confidence level is determined by Mediapipe and not by this program*.
+
+
+
+#### `minTrackingConfidence` {#STCFGmintrackingconfidence}
+Type: `float`
+
+Description: Minimum confidence required for tracking a detected pose across frames. *If a pose is not tracked, Mediapipe will attempt to run pose detection to locate the point*.
+
+
+
+#### `outputSegmentationMasks` {#STCFGoutputsegmentationmasks}
+Type: `bool`
+
+Description: Determines whether segmentation masks should be included in the output.
+
+
+
+#### `modelName` {#STCFGmodelname}
+Type: `string`
+
+Description: Returns the name of the selected model as a string.
+
+
+
+#### `modelPath` {#STCFGmodelpath}
+Type: `string`
+
+Description: Returns the corresponding model file path based on the selected model type.
+
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Functions}
+\vspace*{1cm}
+\centerline{\large \textbf{Functions}}
+:::
+
+#### `GetPoseLandmarkerOptions()` {#STCFGgetposelandmarkeroptions}
+Type: `func`
+
+Return: `PoseLandmarkerOptions`
+
+Description: Creates a `PoseLandmarkerOptions` instance configured with the current settings.
+
+::: {=latex}
+\newpage
+:::
+
+::: {=latex}
+\addcontentsline{toc}{subsection}{SkeletonTrackerControl.cs}
+\vspace*{1cm}
+\centerline{\Large \textbf{SkeletonTrackerControl.cs}}
+:::
+---
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Properties}
+\vspace*{1cm}
+\centerline{\large \textbf{Properties}}
+:::
+
+#### `_delegateInput` {#STCTRLdelegateinput}
+Type: `Dropdown`
+
+Description: UI component for the hardware delegation dropdown.
+
+
+
+#### `_modelSelectionInput` {#STCTRLmodelselectioninput}
+Type: `Dropdown`
+
+Description: UI component for the model selection dropdown.
+
+
+
+#### `_drawSkeletonInput` {#STCTRLdrawskeletoninput}
+Type: `Dropdown`
+
+Description: UI component for the `drawSkeleton` dropdown.
+
+
+
+#### `_isImageSourceVisibleInput` {#STCTRLisimagesourcevisibleinput}
+Type: `Toggle`
+
+Description: UI component for the `isImageSourceVisible` toggle.
+
+
+
+#### `_displayMannequinInput` {#STCTRLdisplaymannequininput}
+Type: `Toggle`
+
+Description: UI component for the `displayMannequin` toggle.
+
+
+
+#### `_config` {#STCTRLconfig}
+Type: `SkeletonTrackerConfig`
+
+Descrption: Instance of a `SkeletonTrackerConfig` settings loadout.
+
+
+
+#### `_isChanged` {#STCTRLischanged}
+Type: `bool`
+
+Description: Contains the status of if any of the skeleton tracker settings have been changed since the last update.
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Functions}
+\vspace*{1cm}
+\centerline{\large \textbf{Functions}}
+:::
+
+#### `Start()` {#STCTRLstart}
+Type: `func`
+
+Return: `void`
+
+Description: Initializes the settings configuration by retrieving the `SkeletonTrackerRunner` component and setting up UI elements.
+
+
+
+#### `Exit()` {#STCTRLexit}
+Type: `func`
+
+Return: `void`
+
+Description: Closes the modal and resumes previous operations, updating the configuration if changes were made.
+
+
+
+#### `SwitchDelegate()` {#STCTRLswitchdelegate}
+Type: `func`
+
+Return: `void`
+
+Description: Updates the delegate used for processing based on the dropdown selection.
+
+
+
+#### `SwitchModelType()` {#STCTRLswitchmodeltype}
+Type: `func`
+
+Return: `void`
+
+Description: Updates the model type for skeleton tracking based on the dropdown selection.
+
+
+
+#### `SwitchDrawSkeleton()` {#STCTRLswitchdrawskeleton}
+Type: `func`
+
+Return: `void`
+
+Description: Toggles whether the skeleton should be drawn in the UI. If the skeleton is hidden, ensures that the image source visibility is enabled.
+
+
+
+#### `ToggleIsImageSourceVisible()` {#STCTRLtoggleisimagesourcevisible}
+Type: `func`
+
+Return: `void`
+
+Description: Toggles the visibility of the image source.
+
+
+
+#### `ToggleDisplayMannequin()` {#STCTRLtoggledisplaymannequin}
+Type: `func`
+
+Return: `void`
+
+Description: Toggles whether the mannequin should be displayed in place of a live image (`displayMannequin`).
+
+
+
+#### `InitializeContents()` {#STCTRLinitializecontents}
+Type: `func`
+
+Return: `void`
+
+Description: Initializes the UI dropdowns and toggles with the current configuration values. Utilizies the other Initialize functions to do so.
+
+
+
+#### `InitializeDelegate()` {#STCTRLinitializedelegate}
+Type: `func`
+
+Return: `void`
+
+Description: Initializes the hardware delegation based on the chosen setting.
+
+
+
+#### `InitializeModelSelection()` {#STCTRLinitializemodelselection}
+Type: `func`
+
+Return: `void`
+
+Description: Initializes the model selection based on the chosen setting.
+
+
+
+#### `InitializeDrawSkeleton()` {#STCTRLinitializedrawskeleton}
+Type: `func`
+
+Return: `void`
+
+Description: Initializes the draw skeleton selection based on the chosen setting.
+
+
+
+#### `InitializeIsImageSourceVisible()` {#STCTRLinitializeisimagesourcevisible}
+Type: `func`
+
+Return: `void`
+
+Description: Initializes the `IsImageSourceVisible` selection based on the chosen setting.
+
+
+
+#### `InitializeDisplayMannequin()` {#STCTRLinitializedisplaymannequin}
+Type: `func`
+
+Return: `void`
+
+Description: Initializes the mannequin display selection based on the chosen setting.
+
+
+
+#### `SetToggleTheme()` {#STCTRLsettoggletheme}
+Type: `func`
+
+Return: `void`
+
+Description: Updates the UI theme for the image source visibility toggle based on its enabled state.
+
+::: {=latex}
+\newpage
+:::
+
+::: {=latex}
+\addcontentsline{toc}{subsection}{SkeletonTrackerMain.cs}
+\vspace*{1cm}
+\centerline{\Large \textbf{SkeletonTrackerMain.cs}}
+:::
+---
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Properties}
+\vspace*{1cm}
+\centerline{\large \textbf{Properties}}
+:::
+
+#### `_poseLandmarkerResultAnnotationController` {#STMposelandmarkerresultannotationcontroller}
+Type: `PoseLandmarkerResultAnnotationController`
+
+Description: UI element responsible for controlling pose landmarker result annotations.
+
+
+
+#### `_fpsText` {#STMfpstext}
+Type: `TextMeshProUGUI`
+
+Description: UI element responsible for displaying the FPS.
+
+
+
+#### `_cameraFeedText` {#STMcamerafeedtext}
+Type: `TextMeshProUGUI`
+
+Description: UI element responsible for displaying the camera feed status.
+
+
+
+#### `_mannequinRender` {#STMmannequinrender}
+Type: `RawImage`
+
+Description: UI element responsible for displaying the mannequin rendering.
+
+
+
+#### `_textureFramePool` {#STMtextureframepool}
+Type: `TextureFramePool`
+
+Description: Texture pool for handling frames efficiently.
+
+
+
+#### `config` {#STMconfig}
+Type: `SkeletonTrackerConfig`
+
+Description: `SkeletonTrackerConfig` instance for configuration settings.
+
+
+
+#### `_timeElapsed` {#STMtimeelapsed}
+Type: `float`
+
+Description: Running counter of time elapsed since start of frame.
+
+
+
+#### `_frameCount` {#STMframecount}
+Type: `int`
+
+Description: Running counter of the amount of frames elapsed.
+
+
+
+#### `_fps` {#STMfps}
+Type: `float`
+
+Description: Current frames per second updated in `UpdateFps()`.
+
+
+
+#### `_landmarkFrameCounter` {#STMlandmarkframecounter}
+type: `int`
+
+Description: Current number of frames that landmark data has been captured on.
+
+
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Functions}
+\vspace*{1cm}
+\centerline{\large \textbf{Functions}}
+:::
+
+#### `Stop()` {#STMstop}
+Type: `func`
+
+Return: `void`
+
+Description: Stops pose tracking and disposes of texture frame resources.
+
+
+
+#### `HandlePause()` {#STMhandlepause}
+Type: `IEnumerator`
+
+Description: Handles puaisng and resuming tracking.
+
+
+
+#### `UpdateFps()` {#STMupdatefps}
+type: `void`
+
+Description: Updates FPS counter and UI text.
+
+
+
+#### `OnPoseLandmarkDetectionOutput()` {#STMonposelandmarkdetectionoutput}
+type: `void`
+
+Description: Callback function to handle pose landmark detection output.
+
+
+
+#### `UpdateUI()` {#STMupdateui}
+type: `void`
+
+Description: Function to update UI elements based on configuration settings.
+
+#### `Run()` {#STMrun}
+type: `IEnumerator`
+
+Description: Coroutine that does the following:
+
+* Configures pose landmarker options and creates an instance
+* Initializes texture frame pool for handling image frames
+* Sets up annotation controller for drawing pose landmarks
+* Transforms images for camera flipping
+* Checks GPU compatability for optimized processing
+* Handles image frames and runs pose detection asynchronously
+* Processes image frames based on GPU compatibility
+* Updates FPS
+
+::: {=latex}
+\newpage
+:::
+
+:::  {=latex}
+\addcontentsline{toc}{section}{Data Logger}
+\vspace*{0.5cm}
+\centerline{\Huge \textbf{Data Logger}}
+:::
+
+::: {=latex}
+\addcontentsline{toc}{subsection}{Abstract}
+\vspace*{1cm}
+\centerline{\Large \textbf{Abstract}}
+:::
+---
+
+The `Data Logger` Module calculates and archives the joint angle data
+collected. It collects the pre-filtered angle data from the Skeleton Tracker Module and the filtered angle data from the Mannequin Control Module. 
+In the Data Logger Module, the received angle data is stored in a JSON-compatible format.
+The logger configures the data based on time intervals or buffer sizes, which ensures
+optimal performance of the robot and allows for flexibility in data collection. The script `DataLoggerMain.cs` buffers the data to reduce
+write frequency and writes the data to a JSON-compatible file using Unity and C#
+serialization. The script `DataLoggerControl.cs` manages the UI in Unity to allow for the
+configuration of the logging behavior. 
+
+::: {=latex}
+\newpage
+:::
+
+::: {=latex}
+\addcontentsline{toc}{subsection}{DataLoggerMain.cs}
+\vspace*{1cm}
+\centerline{\Large \textbf{DataLoggerMain.cs}}
+:::
+---
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Properties}
+\vspace*{1cm}
+\centerline{\large \textbf{Properties}}
+:::
+
+#### `_Instance` {#DLMinstancecreate}
+Type: `DataLogger`
+
+Description: Creates the data logger instance singleton.
+
+
+
+#### `_mannequinAnglesBuffer` {#DLMmannequinanglesbuffer}
+Type: `List<MannequinAngles>`
+
+Description: Buffer for the incoming angle data in the `MannequinAngles` format.
+
+
+
+#### `MAX_BUFFER_SIZE` {#DLMmaxbuffersize}
+Type: `int`
+
+Description: Maximum number of entries allowed in a buffer
+
+
+
+#### `DATA_LOGGER_ON` {#DLMdataloggeron}
+Type: `bool`
+
+Description: Bool for the on/off state of the data logger.
+
+
+
+#### `TIME_INTERVAL_SAVE` {#DLMtimeintervalsave}
+Type: `bool`
+
+Description: Bool that controllers whether buffer data is saved in time intervals vs. on entry count.
+
+
+
+#### `timeInterval` {#DLMtimeinterval}
+Type: `float`
+
+Description: Time interval for saving in seconds.
+
+
+
+#### `lastSaveTime` {#DLMlastsavetime}
+Type: `float`
+
+Description: Time since last save in seconds.
+
+
+
+#### `dateFormat` {#DLMdateformat}
+Type: `string`
+
+Description: Date format in which the filenames are saved under.
+
+
+
+#### `_sessionPath` {#DLMsessionpath}
+Type: `string`
+
+Description: File path and naming convention for each created file based on the `dateFormat` field.
+
+
+
+#### `Instance` {#DLMinstancesetup}
+Type: `DataLogger`
+
+Description: Instantiates the DataLogger singleton and creates the working Unity object. This exists in the `_Instance` variable.
+
+#### `data`
+Type: `List<T>`
+
+Description: JSON usable data list.
+
+#### `neckY`, `neckZ`, `rShoulderZ`, `rShoulderY`, `rShoulderX`, `rElbow`, `lShoulderZ`, `lShoulderY`, `lShoulderX`, `lElbow`
+Types: `float`
+
+Description: Variables to hold mannequin angles.
+
+#### `nose`, `rShoulder`, `rElbow`, `rWrist`, `lShoulder`, `lElbow`, `lWrist`
+Types: `Vector3`
+
+Description: Variables to hold landmark data
+
+#### `timestamp`
+Type: `float`
+
+Description: Variable to hold the timestamp.
+
+
+
+#### `MannequinAngles`
+Type: `constructor`
+
+Descriptor: Takes mannequin angles as an argument and creates an object with all of them.
+
+
+#### `LandmarkData`
+Type: `constructor`
+
+Descriptor: Takes landmark data as an argument and creates an object with all of them.
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Functions}
+\vspace*{1cm}
+\centerline{\large \textbf{Functions}}
+:::
+
+#### `Awake()` {#DLMawake}
+Type: `func`
+
+Return: `void`
+
+Description: Checks that the instance only exists in one place and cycles instances if not.
+
+
+
+#### `Update()` {#DLMupdate}
+Type: `func`
+
+Return: `void`
+
+Description: Saves buffer data if the time interval savings is ON and enough entries have been passed in that time.
+
+
+
+#### `ToggleDataLogger()` {#DLMtoggledatalogger}
+Type: `func`
+
+Args: `bool`
+
+Return: `void`
+
+Description: Toggles the `DATA_LOGGER_ON_ variable.
+
+
+
+#### `UpdateMaxBufferSize()` {#DLMupdatemaxbuffersize}
+Type: `func`
+
+Args: `int`
+
+Return: `void`
+
+Description: Updates the `MAX_BUFFER_SIZE` variable.
+
+
+
+#### `UpdateSessionPath()` {#DLMupdatesessionpath}
+Type: `func`
+
+Args: `string`
+
+Return: `void`
+
+Description: Updates the `_sessionPath` variable with a new `dateFormat`.
+
+
+
+#### `UpdateTimeInterval()` {#DLMupdatetimeinterval}
+Type: `func`
+
+Args: `int`
+
+Return: `void`
+
+Description: Updates the `timeInterval` variable.
+
+
+
+#### `ToggleTimeInterval()` {#DLMtoggletimeinterval}
+Type: `func`
+
+Args: `bool`
+
+Return: `void`
+
+Description: Toggles the `TIME_INTERNAL_SAVE` variable.
+
+
+
+#### `LogMannequinData()` {#DLMlogmannequindata}
+Type: `func`
+
+Args: `List<float>`
+
+Return: `void`
+
+Description: Stores the joint angle data received from the Mannequin Control module.
+
+
+#### `LogLandmarkData()` {#DLMloglandmarkdata}
+Type: `func`
+
+Args: `List<Vector3>`
+
+Return: `void`
+
+Description: Stores the landmark position data received from the Data Bridge.
+
+
+
+#### `SaveBufferData()` {#DLMsavebufferdata}
+Type: `func`
+
+Args: `List<T>`
+
+Return: `void`
+
+Description: Writes data from the input buffer into a JSON file.
+
+
+
+#### `GetDataLoggerOn()` {#DLMgetdataloggeron}
+Type: `func`
+
+Return: `bool`
+
+Description: Retrieval method for `DATA_LOGGER_ON`.
+
+
+
+#### `GetTimeIntervalSave()` {#DLMgettimeintervalsave}
+Type: `func`
+
+Return: `bool`
+
+Description: Retrieval method for `TIME_INTERVAL_SAVE`.
+
+
+
+#### `GetTimeIntervalRate()`
+Type: `func`
+
+Return: `float`
+
+Description: Retrieval method for `timeInterval`.
+
+
+
+#### `GetMaxBufferSize()`
+Type: `func`
+
+Return: `int`
+
+Description: Retrieval method for `MAX_BUFFER_SIZE`.
+
+
+
+#### `GetDateFormat()`
+Type: `func`
+
+Return: `string`
+
+Description: retrieval method for `dateFormat`.
+
+#### `BufferWrapper()`
+Type: `func`
+
+Args: `List<T>`
+
+Return: `void`
+
+Description: Converts an input list of buffer data to a usable JSON format.
+
+#### `ToString()`
+Type: `func`
+
+Return: `string`
+
+Description: Returns a string of all of the mannequin angle data.
+
+::: {=latex}
+\newpage
+:::
+
+::: {=latex}
+\addcontentsline{toc}{subsection}{DataLoggerControl.cs}
+\vspace*{1cm}
+\centerline{\Large \textbf{DataLoggerControl.cs}}
+:::
+---
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Properties}
+\vspace*{1cm}
+\centerline{\large \textbf{Properties}}
+:::
+
+#### `jointEntryLimitDropdown`
+Type: `TMP_Dropdown`
+
+Description: Dropdown component for the max entry limit.
+
+
+
+#### `sessionPathDropdown`
+Type: `TMP_Dropdown`
+
+Description: Dropdown component for the session path.
+
+
+
+#### `timeIntervalDropdown`
+Type: `TMP_Dropdown`
+
+Description: Dropdown component for the time interval.
+
+
+
+#### `dataLoggerToggle`
+Type: `Toggle`
+
+Description: Toggle component to enable/disable the data logger.
+
+
+
+#### `timeIntervalToggle`
+Type: `Toggle`
+
+Description: Toggle component to enable/disable saving on time interval.
+
+
+
+#### `latestDataText`
+Type: `TMP_Text`
+
+Description: Text component to display the latest data entry.
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Functions}
+\vspace*{1cm}
+\centerline{\large \textbf{Functions}}
+:::
+
+#### `Start()`
+Type: `func`
+
+Return: `void`
+
+Description: Calls `UpdateUI()` on start.
+
+
+
+#### `UpdateUI()`
+Type: `func`
+
+Return: `void`
+
+Description: Sets the `jointEntryLimitDropdown`, `sessionPathDropdown`, `timeIntervalDropdown`, `dataLoggerToggle`, `timeIntervalToggle`, and `latestDataText` variables based on their respective dropdown/toggles.
+
+
+
+#### `FindDropdownIndex()`
+Type: `func`
+
+Args: `TMP_Dropdown, string`
+
+Return: `int`
+
+Description: Helper method for locating the correct dropdown index.
+
+
+
+#### `onDataLoggerToggleClick()`
+Type: `func`
+
+Return: `void`
+
+Description: Turns Data Logger `ON` or `OFF` based on user toggle choice.
+
+
+
+#### `onJointEntryLimitUpdate()`
+Type: `func`
+
+Args: `int`
+
+Return: `void`
+
+Description: Updates the input joint entry limit based on user dropdown choice.
+
+
+
+#### `onSessionPathUpdate()`
+Type: `func`
+
+Args: `int`
+
+Return: `void`
+
+Description: Updates the session path based on the user dropdown choice.
+
+
+
+#### `onTimeIntervalUpdate()`
+Type: `func`
+
+Args: `int`
+
+Return: `void`
+
+Description: Updates the time interval based on the user dropdown choice.
+
+
+
+#### `onTimeIntervalToggleClick()`
+Type: `func`
+
+Return: `void`
+
+Description: Turns saving on the time interval `ON` or `OFF` based on user toggle choice.
+
+
+
+#### `onResetToDefaultClick()`
+Type: `func`
+
+Return: `void`
+
+Description: Rests all Data Logger menu options to default values.
+
+
+
+#### `GetBaseFolderDirectory()`
+Type: `func`
+
+Return: `string`
+
+Description: Gets the Data Logger base folder directory.
+
+
+
+#### `GetLatestSavedData()`
+Type: `func`
+
+Return: `string`
+
+Description: Gets the latest saved JSON data to be displayed in the Data Logger menu.
+
+::: {=latex}
+\newpage
+:::
+
+:::  {=latex}
+\addcontentsline{toc}{section}{Mannequin Controller}
+\vspace*{0.5cm}
+\centerline{\Huge \textbf{Mannequin Controller}}
+:::
+
+::: {=latex}
+\addcontentsline{toc}{subsection}{Abstract}
+\vspace*{1cm}
+\centerline{\Large \textbf{Abstract}}
+:::
+---
+
+The main function of the Mannequin Controller is to act as a visualization layer and transitional interface that
+filters the data of the participant’s estimated joint angle data from the SkeletonTracker and
+"humanizes" it to better suit the mechanics of the Head and Body Controllers. The data received by this module comes
+from the Data Bridge and handles real-time adjustments and interpolation to prevent
+erratic motion and ensure smooth and consistent tracking.
+
+This module is managed using two main scripts. `MannequinControllerMain.cs` is the center
+of the mannequin movement and maintains the data and interpolations for smooth
+transitions. `MannequinRender.cs` handles the visual rendering of the mannequin, where
+each part of the mannequin is a separate Unity Transform (head, shoulders, arms, elbows)
+and is rotated based on the data received.
+
+One of the main features of the Mannequin Controller is the creation of synthesized "dummy data".
+In order to maintain smoothness in the robot's motion even when potentially getting new data inconsistently,
+intermediary data is synthesized in the Mannequin Controller using a rather simple process of interpolating between the newest data and the previous state of the robot.
+
+::: {=latex}
+\newpage
+:::
+
+::: {=latex}
+\addcontentsline{toc}{subsection}{MannequinControllerMain.cs}
+\vspace*{1cm}
+\centerline{\Large \textbf{MannequinControllerMain.cs}}
+:::
+---
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Properties}
+\vspace*{1cm}
+\centerline{\large \textbf{Properties}}
+:::
+
+#### `newestAngles`
+Type: `List<float>`
+
+Description: Buffer list to hold the most recently received data.
+
+
+
+#### `currentAngles`
+Type: `List<float>`
+
+Description: List to hold the **one-iteration previous** data.
+
+
+
+#### `targetAngles`
+Type: `List<float>`
+
+Description: List to hold the most recently received data (after some logic operations to set the creation of dummy data).
+
+
+
+#### `angleDistance`
+Type: `List<float>`
+
+Description: List to hold the differences between `currentAngles` and `targetAngles`. Used in creating dummy data.
+
+
+
+#### `outgoingFrameRate`
+Type: `float`
+
+Description: The outgoing rate at which operations inside of the Mannequin Controller are triggered at. This is fixed at 50 times per second as per Unity's `FixedUpdate` function.
+
+
+
+#### `updateRate`
+Type: `float`
+
+Description: The incoming rate at which data is being sent into the Mannequin Controller.
+
+
+
+#### `neck`
+Type: `Transform`
+
+Description: Unity `Transform` object for the mannequin neck.
+
+
+
+#### `leftArm`
+Type: `Transform`
+
+Description: Unity `Transform` object for the left arm.
+
+
+
+#### `leftShoulder`
+Type: `Transform`
+
+Description: Unity `Transform` object for the left shoulder.
+
+
+
+#### `leftElbow`
+Type: `Transform`
+
+Description: Unity `Transform` object for the left elbow.
+
+
+
+#### `rightArm`
+Type: `Transform`
+
+Description: Unity `Transform` object for the right arm.
+
+
+
+#### `rightShoulder`
+Type: `Transform`
+
+Description: Unity `Transform` object for the right shoulder.
+
+
+
+#### `rightElbow`
+Type: `Transform`
+
+Description: Unity `Transform` object for the right elbow.
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Functions}
+\vspace*{1cm}
+\centerline{\large \textbf{Functions}}
+:::
+
+#### `FixedUpdate()`
+Type: `func`
+
+Return: `void`
+
+Description: Function that carries out all of the Mannequin Module's operations at a fixed rate of 50 times per second.
+
+* Establishes Data Bridge instance.
+* Establishes Data Logger instance.
+* Retrieves the current joint angles from the Data Bridge.
+* Logs the newest data if the angles are successfully retrieved.
+* Checks if the `currentAngles` differs from the `targetAngles` and updates the `targetAngles`, `angleDistance`, and `currentAngles` to setup the proper dummy data start.
+* Gradually moves the current angles towards the target angles based on the `outgoingFrameRate` and `updateRate`.
+
+#### `AreListsEqual()`
+Type: `func`
+
+Args: `List<float>`, `List<float>`, `float`
+
+Return: `bool`
+
+Description: Safely compares two lists of floats to determine if they are equal within a small `epsilon` margin.
+
+
+
+#### `MoveMannequin()`
+Type: `func`
+
+Return: `void`
+
+Description: Moves the mannequin's joints based on the current angles and visibility thresholds.
+
+
+
+#### `InitializeCurrentAngles()`
+Type: `func`
+
+Return: `void`
+
+Description: Initializes the current angles using the initial positions of the mannequin's joints.
+
+::: {=latex}
+\newpage
+:::
+
+::: {=latex}
+\addcontentsline{toc}{subsection}{MannequinRender.cs}
+\vspace*{1cm}
+\centerline{\Large \textbf{MannequinRender.cs}}
+:::
+---
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Properties}
+\vspace*{1cm}
+\centerline{\large \textbf{Properties}}
+:::
+
+#### `isLoaded`
+Type: `bool`
+
+Description: Determination on if the mannequin is active or not.
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Functions}
+\vspace*{1cm}
+\centerline{\large \textbf{Functions}}
+:::
+
+#### `Update()`
+Type: `func`
+
+Return: `void`
+
+Description: Handles the mannequin render.
+
+::: {=latex}
+\newpage
+:::
+
+:::  {=latex}
+\addcontentsline{toc}{section}{Body Controller}
+\vspace*{0.5cm}
+\centerline{\Huge \textbf{Body Controller}}
+:::
+
+::: {=latex}
+\addcontentsline{toc}{subsection}{Abstract}
+\vspace*{1cm}
+\centerline{\Large \textbf{Abstract}}
+:::
+---
+
+The Body Controller Module replicates the participant’s body posture and movement and
+translates it to the robot’s motor system. The joint angles
+are gathered from the Mannequin Control Module through the Data Bridge and these values are mapped out to the
+corresponding joint motors to ensure safe and automatically accurate movements to the
+robot’s body (shoulders, elbows, wrists).
+
+The `BodyControllerMain.cs` script is used to control the physical movements of the robot’s
+arms (shoulder, elbow, and wrist motors) by taking the joint angles acquired by the
+Mannequin Control Module and translating it into motor commands that are compatible
+with the robot SDK. When performing this process, negative angles are allowed and to be
+expected in some of the joints (elbows) to allow for the robot to have a fluid and organic
+motion. This process also ensures that there are no redundant commands
+sent to conserve the wear on the motors and supports modular joint updates, leading to
+only necessary movements being made per frame.
+
+::: {=latex}
+\newpage
+:::
+
+
+::: {=latex}
+\addcontentsline{toc}{subsection}{BodyControllerMain.cs}
+\vspace*{1cm}
+\centerline{\Large \textbf{BodyControllerMain.cs}}
+:::
+---
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Properties}
+\vspace*{1cm}
+\centerline{\large \textbf{Properties}}
+:::
+
+#### `_jointSpeed`
+Type: `float`
+
+Description: Field to control the speed of joint movement.
+
+
+
+#### `_bodyControllerCoroutine`
+Type: `Coroutine`
+
+Description: Coroutine for controlling the body movement.
+
+
+
+#### `visibilityMinimum`
+Type: `float`
+
+Description: Minimum visibility threshold for joints to be considered visible.
+
+
+
+#### `reset`
+Type: `bool`
+
+Description: Flag to track if the system needs to be reset.
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Functions}
+\vspace*{1cm}
+\centerline{\large \textbf{Functions}}
+:::
+
+#### `Start()`
+Type: `func`
+
+Return: `void`
+
+Description: Runs `StartBodyController()` on start.
+
+
+
+#### `StartBodyController()`
+Type: `func`
+
+Return: `void`
+
+Description: Starts the body controller coroutine and starts the update loop.
+
+
+
+#### `UpdateBodyController()`
+Type: `IEnumerator`
+
+Return: `void`
+
+Description: Coroutine that continually updates the body controller's actions.
+
+* Checks if there are valid joint angles and landmark data
+* Gets the current angles from mannequin if active. If not, uses the unfiltered joint angles.
+* Checks the visibility of all of the body parts and moves them or resets them.
+
+
+
+#### `MoveLeftShoulder()`
+Type: `func`
+
+Args: `List<float>`
+
+Return: `void`
+
+Description: Moves the left shoulder to the target angle.
+
+#### `MoveRightShoulder()`
+Type: `func`
+
+Args: `List<float>`
+
+Return: `void`
+
+Description: Moves the right shoulder to the target angle.
+
+
+
+#### `MoveLeftElbow()`
+Type: `func`
+
+Args: `List<float>`
+
+Return: `void`
+
+Description: Moves the left elbow to the target angle.
+
+
+
+#### `MoveRightElbow()`
+Type: `func`
+
+Args: `List<float>`
+
+Return: `void`
+
+Description: Moves the right elbow to the target angle.
+
+
+
+#### `ResetArm()`
+Type: `func`
+
+Args: `bool`
+
+Return: `void`
+
+Description: Resets the arm's joints to a default position.
+
+::: {=latex}
+\newpage
+:::
+
+:::  {=latex}
+\addcontentsline{toc}{section}{Head Controller}
+\vspace*{0.5cm}
+\centerline{\Huge \textbf{Head Controller}}
+:::
+
+::: {=latex}
+\addcontentsline{toc}{subsection}{Abstract}
+\vspace*{1cm}
+\centerline{\Large \textbf{Abstract}}
+:::
+---
+
+The Head Controller Module is responsible for the positioning of the robot’s head using the
+participant’s joint angle data. This data is translated into real-time movement of the robot’s
+head, ensuring that the robot maintains visual engagement with its user. The module
+receives the angle data from the Mannequin Control Module through the Data Bridge to do this, specifically
+focusing on the angles regarding the head and neck orientation. The data is interpreted and
+converted into different commands that control the robot’s head by the `HeadControllerMain.cs` script.
+
+::: {=latex}
+\addcontentsline{toc}{subsection}{HeadControllerMain.cs}
+\vspace*{1cm}
+\centerline{\Large \textbf{HeadControllerMain.cs}}
+:::
+---
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Properties}
+\vspace*{1cm}
+\centerline{\large \textbf{Properties}}
+:::
+
+#### `_headControllerCoroutine`
+Type: `Coroutine`
+
+Description: Coroutine to handle continuous head movement updates.
+
+
+
+#### `visibilityMinimum`
+Type: `float`
+
+Description: Minimum visibility threshold for landmarks to move the head.
+
+
+
+#### `reset`
+Type: `bool`
+
+Description: Flag to indicate if the head needs to be reset.
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Functions}
+\vspace*{1cm}
+\centerline{\large \textbf{Functions}}
+:::
+
+#### `Start()`
+Type: `func`
+
+Return: `void`
+
+Description: Runs `StartHeadController`.
+
+
+
+#### `StartHeadController()`
+Type: `func`
+
+Return: `void`
+
+Description: Initializes and starts the head movement controller.
+
+
+#### `UpdateHeadController()`
+Type: `IEnumerator`
+
+Return: `void`
+
+Description: Coroutine that continuously updates the head's movement based on landmark visibility and joint angles.
+
+* Checks if the pose landmarks and joint angles are available and the head controller is active.
+* Gets the joint angles based on whether mannequin mode is active or not.
+* Checks the visibility of the nose landmark and moves the head if the visibility is above the threshold. Otherwise, the head position is reset.
+
+#### `MoveHeadY()`
+Type: `func`
+
+Args: `List<float>`
+
+Return: `void`
+
+Description: `Moves the head along the Y-axis using the provided joint angles.
+
+
+
+#### `MoveHeadZ()`
+Type: `func`
+
+Args: `List<float>`
+
+Return: `void`
+
+Description: `Moves the head along the Z-axis using the provided joint angles.
+
+
+
+#### `ResetHead()`
+Type: `func`
+
+Return: `void`
+
+Description: Resets both the Y and Z neck joint positions to 0.
+
+::: {=latex}
+\newpage
+:::
+
+:::  {=latex}
+\addcontentsline{toc}{section}{Data Bridge}
+\vspace*{0.5cm}
+\centerline{\Huge \textbf{Data Bridge}}
+:::
+
+::: {=latex}
+\addcontentsline{toc}{subsection}{DataBridge.cs}
+\vspace*{1cm}
+\centerline{\Large \textbf{DataBridge.cs}}
+:::
+---
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Properties}
+\vspace*{1cm}
+\centerline{\large \textbf{Properties}}
+:::
+
+#### `updatesPerSecond`
+Type: `float`
+
+Description: Sets the going rate at which data is accepted in and passed out within the Data Bridge. Default value is set to 4 for a clean dummy data calculation.
+
+
+
+#### `_Instance`
+Type: `DataBridge`
+
+Description: **The** Data Bridge instance.
+
+
+
+#### `currentLandmarks`
+Type: `List<Vector3>`
+
+Description: Buffer list for the incoming landmark data from the Skeleton Tracker.
+
+
+
+#### `visibility`
+Type: `List<float>`
+
+Description: Buffer list for the incoming landmark visibility data from the Skeleton Tracker.
+
+
+
+#### `jointAngles`
+Type: `List<float>`
+
+Description: Buffer list for the in-module joint angle calculation.
+
+
+
+#### `mannequinAngles`
+Type: `List<float>`
+
+Description: Buffer list for the joint angle calculation data from the Mannequin Control.
+
+
+
+#### `isHeadControllerActive`
+Type: `bool`
+
+Description: Flag for whether the head controller is active.
+
+
+
+#### `isBodyControllerActive`
+Type: `bool`
+
+Description: Flag for whether the body controller is active.
+
+
+
+#### `isMannequinActive`
+Type: `bool`
+
+Description: Flag for whether the Mannequin Controller is active.
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Functions}
+\vspace*{1cm}
+\centerline{\large \textbf{Functions}}
+:::
+
+#### `Instance`
+Type: `func`
+
+Return: `DataBridge`
+
+Description: Instantiates the singleton instance of the Data Bridge.
+
+
+
+#### `Awake()`
+Type: `func`
+
+Return: `void`
+
+Description: Ensures that only one instance of the Data Bridge exists in the Unity scene.
+
+
+
+#### `UpdateLandmarks()`
+Type: `func`
+
+Args: `List<Mediapipe.Tasks.Components.Containers.NormalizedLandmark>`
+
+Return: `void`
+
+Description: Updates the list of landmarks and visibility values from raw landmark data.
+
+
+
+#### `GetCurrentLandmarkCount()`
+Type: `func`
+
+Return: `int`
+
+Description: Returns the number of current landmarks.
+
+
+
+#### `GetCurrentVisibilityAt()`
+Type: `func`
+
+Args: `PoseLandmarks`
+
+Return: `float`
+
+Description: Gets the visibility value for a specific landmark.
+
+
+
+#### `GetCurrentJointAngles()`
+Type: `func`
+
+Return: `List<float>`
+
+Description: Returns the list of current joint angles (pre-mannequin).
+
+
+
+#### `UpdateMannequinAngles()`
+Type: `func`
+
+Args: `List<float>`
+
+Return: `void`
+
+Description: Updates the mannequin angles from a provided list of angles.
+
+
+
+#### `GetCurrentMannequinAngles()`
+Type: `func`
+
+Return: `List<float>`
+
+Description: Returns the list of current mannequin angles.
+
+
+
+#### `UpdateJointAngles()`
+Type: func
+
+Return: `void`
+
+Description: Updates the joint angles based on the `currentLandmarks` of the body parts.
+
+::: {=latex}
+\newpage
+:::
+
+:::  {=latex}
+\addcontentsline{toc}{section}{Utilities}
+\vspace*{0.5cm}
+\centerline{\Huge \textbf{Utilities}}
+:::
+
+::: {=latex}
+\addcontentsline{toc}{subsection}{AngleCalculator.cs}
+\vspace*{1cm}
+\centerline{\Large \textbf{AngleCalculator.cs}}
+:::
+---
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Functions}
+\vspace*{1cm}
+\centerline{\large \textbf{Functions}}
+:::
+
+#### `CalculateNeckAngleY()`
+Type: `func`
+
+Args: `Vector3, float`
+
+Return: `float`
+
+Description: Calculates the Y-axis neck angle (vertical rotation) based on the position of the nose.
+
+
+
+#### `CalculateNeckAngleZ()`
+Type: `func`
+
+Args: `Vector3, float`
+
+Return: `float`
+
+Description: Calculates the Z-axis neck angle (horizontal rotation) based on the position of the nose.
+
+
+
+#### `CalculateElbowAngle()`
+Type: `func`
+
+Args: `Vector3`, `Vector3`, `Vector3`
+
+Return: `float`
+
+Description: Calculates the elbow angle using the shoulder, elbow, and wrist positions.
+
+
+
+#### `CalculateShoulderRotationX()`
+Type: `func`
+
+Args: `Vector3`, `Vector3`
+
+Return: `float`
+
+Description: Calculates the shoulder rotation on the X-axis (horizontal axis) based on the distance between the shoulder and the elbow.
+
+
+
+#### `CalculateShoulderRotationY()`
+Type: `func`
+
+Args: `Vector3`, `Vector3`
+
+Return: `float`
+
+Description: Calculates the shoulder rotation on the Y-axis (vertical axis) based on the distance between the wrist and shoulder.
+
+
+
+#### `CalculateShoulderRotationZ()`
+Type: `func`
+
+Args: `Vector3`, `Vector3`
+
+Return: `float`
+
+Description: Calculates the shoulder rotation on the Z-axis (forward rotation) based on wrist and nose positions.
+
+::: {=latex}
+\newpage
+:::
+
+::: {=latex}
+\addcontentsline{toc}{subsection}{ApplicationMain.cs}
+\vspace*{1cm}
+\centerline{\Large \textbf{ApplicationMain.cs}}
+:::
+---
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Functions}
+\vspace*{1cm}
+\centerline{\large \textbf{Functions}}
+:::
+
+#### `Start()`
+Type: `func`
+
+Return: `void`
+
+Description: Initializes the `DataBridge` and `DataLogger` singletons.
+
+::: {=latex}
+\newpage
+:::
+
+::: {=latex}
+\addcontentsline{toc}{subsection}{Enums.cs}
+\vspace*{1cm}
+\centerline{\Large \textbf{Enums.cs}}
+:::
+---
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Properties}
+\vspace*{1cm}
+\centerline{\large \textbf{Properties}}
+:::
+
+#### `PoseLandmarks`
+Type: `enum`
+
+Description: Contains the enumerators for the pose landmarks.
+
+
+
+#### `RobotJoints`
+Type: `enum`
+
+Description: Contains the enumerators for the robot joints.
+
+::: {=latex}
+\newpage
+:::
+
+::: {=latex}
+\addcontentsline{toc}{subsection}{MenuControl.cs}
+\vspace*{1cm}
+\centerline{\Large \textbf{MenuControl.cs}}
+:::
+---
+
+::: {=latex}
+\addcontentsline{toc}{subsubsection}{Functions}
+\vspace*{1cm}
+\centerline{\large \textbf{Functions}}
+:::
+
+#### `onMenuClick()`
+Type: `func`
+
+Return: `void`
+
+Description: Loads the menu scene when the menu button is pressed and stops the robot motion.
+
+
+
+#### `onMovementClick()`
+Type: `func`
+
+Return: `void`
+
+Description: Loads the movement main scene when the button is pressed.
+
+
+
+#### `onDataLoggerClick()`
+Type: `func`
+
+Return: `void`
+
+Description: Loads the data logger scene when the button is pressed.
